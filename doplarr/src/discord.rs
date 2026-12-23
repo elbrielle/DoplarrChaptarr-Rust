@@ -659,6 +659,14 @@ pub async fn run_interaction(
     debug!("Selection has not been requested, continuing interaction");
 
     // Now, we need to collect the additional information needed to perform the request
+    // Acknowledge first: this lookup can outlast Discord's three second window
+    ack_component_interaction(
+        &discord_http,
+        application_id,
+        next.interaction_id,
+        &next.token,
+    )
+    .await?;
     debug!("Fetching additional details required");
     let mut additional_details = backend.additional_details(&*selection).await?;
     trace!(details = ?additional_details, "Request details");
@@ -681,14 +689,8 @@ pub async fn run_interaction(
         false,
     );
 
-    respond_interaction_component(
-        &discord_http,
-        application_id,
-        next.interaction_id,
-        &next.token,
-        request_container,
-    )
-    .await?;
+    // The click is already acknowledged, so edit the original message
+    update_interaction_component(&discord_http, application_id, &token, request_container).await?;
 
     // Collect all the selections
     loop {
